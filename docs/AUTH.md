@@ -54,6 +54,8 @@ ProxyPass / uwsgi://127.0.0.1:8000/
 ### Simple Auth
 This mode uses a WWW server (usually Apache) as an auth proxy. It is thus possible to use an external user database. Everything needs to be set in the web server configuration, then in **config.py** enable `HEADER_AUTH = True` and set `AUTH_HEADER_NAME = 'X-Authenticated-User'` 
 
+The proxy must always set this header and the application must be reachable only through the proxy. The login endpoint `/ext-login` is available only in this mode, that is with `HEADER_AUTH` enabled and `SSO_AUTH` disabled.
+
 See [apache.conf.example](./apache.conf.example) for more information about configuration.
 
 ### Local single user mode

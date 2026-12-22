@@ -5,6 +5,25 @@ All notable changes to ExaFS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+This release tightens access checks and input validation. Upgrade is recommended for all installations.
+
+### Changed
+- API tokens expire 30 minutes after they are issued, regardless of the server time zone. Clients that keep a token longer have to request a new one.
+- The whole network of an RTBH rule must fit into one of the organization ranges, in the web form and in the API.
+- `/ext-login` is available only with `HEADER_AUTH` enabled and `SSO_AUTH` disabled.
+- Changes of user roles and organizations are applied immediately, without a new login.
+- Whitelists outside the user's networks are read-only in the dashboard.
+- Access checks are the same for all operations with rules and whitelists.
+- API keys are deleted by `POST` with a confirmation.
+- Stricter validation of IPv6 addresses and dashboard sorting arguments.
+
+### Fixed
+- Network range checks always failed on Python 3.14, so normal users could not create flowspec rules or modify their own rules.
+- With `HEADER_AUTH` enabled, unauthenticated users were redirected to a non-existent `/ext_login`.
+- An invalid expiration date in the reactivate forms shows the form again instead of HTTP 500.
+
 ## [1.5.0] - 2026-11-25
 
 ### Changed

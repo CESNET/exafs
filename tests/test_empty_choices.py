@@ -20,7 +20,7 @@ from flowapp.constants import (
     NO_COMMUNITIES_FOR_ROLE,
     NO_COMMUNITIES_IN_SYSTEM,
 )
-from flowapp.models import Action, Community
+from flowapp.models import Action, Community, Role, User
 
 V_PREFIX = "/api/v3"
 
@@ -110,12 +110,22 @@ def web_client(app, db):
 
 
 @pytest.fixture
-def as_normal_user(web_client):
-    """Logged-in client whose session looks like a non-admin user."""
+def as_normal_user(web_client, db):
+    """Logged-in client of a non-admin user. Roles are loaded from the database on every request."""
     with web_client.session_transaction() as sess:
-        sess["user_role_ids"] = [2]
+        user = db.session.get(User, sess["user_id"])
+    original = user.role.all()
 
-    return web_client
+    def set_roles(roles):
+        for role in user.role.all():
+            user.role.remove(role)
+        for role in roles:
+            user.role.append(role)
+        db.session.commit()
+
+    set_roles([db.session.get(Role, 2)])
+    yield web_client
+    set_roles(original)
 
 
 def _message(response):

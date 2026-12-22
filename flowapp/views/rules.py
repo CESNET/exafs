@@ -80,6 +80,10 @@ def reactivate_rule(rule_type, rule_id):
         flash("Rule not found", "alert-danger")
         return redirect(url_for("index"))
 
+    if not check_user_can_modify_rule(rule_id, constants.RULE_NAMES_DICT[rule_type]):
+        flash("You cannot modify this rule", "alert-warning")
+        return redirect(url_for("index"))
+
     form = form_name(request.form, obj=model)
     form.net_ranges = get_user_nets(session["user_id"])
 
@@ -98,7 +102,7 @@ def reactivate_rule(rule_type, rule_id):
         form.next_header.data = model.next_header
 
     # Process form submission
-    if request.method == "POST":
+    if request.method == "POST" and form.expires.validate(form):
         # Round expiration time to 10 minutes
         expires = round_to_ten_minutes(form.expires.data)
 
@@ -391,6 +395,7 @@ def group_update():
 
     # populate the form
     session["group-update"] = to_update
+    session["group-update-type"] = rule_type_int
     form = form_name(request.form)
     form.net_ranges = get_user_nets(session["user_id"])
     if rule_type_int > 2:
@@ -432,6 +437,16 @@ def group_update_save(rule_type):
                 order=session[constants.ORDER_ARG],
             )
         )
+
+    # the selection is valid for one rule type, rules may have changed in the meantime
+    allowed_rule_ids = []
+    if session.get("group-update-type") == rule_type:
+        allowed_rule_ids = get_user_allowed_rule_ids(
+            constants.RULE_NAMES_DICT[rule_type], session["user_id"], session["user_role_ids"]
+        )
+    if not set(to_update).issubset({str(x) for x in allowed_rule_ids}):
+        flash("You can't edit these rules!", "alert-danger")
+        return redirect(url_for("index"))
 
     model_name = DATA_MODELS[rule_type]
     form_name = DATA_FORMS[rule_type]
