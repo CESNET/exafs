@@ -33,9 +33,12 @@
             {% endif %}
         </td>
         <td>
-            <a class="btn btn-danger btn-sm" href="{{ url_for('api_keys.delete', key_id=row.id) }}" role="button">
-                <i class="bi bi-x-lg"></i>
-            </a>
+            <form method="POST" action="{{ url_for('api_keys.delete', key_id=row.id) }}" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this key?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </form>
             {% if row.comment %}
                 <button type="button" class="btn btn-info btn-sm" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ row.comment }}">
                     <i class="bi bi-chat-left-text-fill"></i>

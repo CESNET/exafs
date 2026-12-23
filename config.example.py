@@ -77,6 +77,8 @@ class ProductionConfig(Config):
     SSO_AUTH = True
     SSO_ATTRIBUTE_MAP = {
         "eppn": (False, "eppn"),
+        # X-Eppn header set by the proxy, takes precedence over the value above.
+        # Keep it only if your proxy is configured to set this header.
         "HTTP_X_EPPN": (False, "eppn"),
     }
     SSO_LOGIN_URL = "/login"

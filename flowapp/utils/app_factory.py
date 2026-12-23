@@ -1,6 +1,6 @@
 import logging
 import babel
-from flask import redirect, render_template, request, session, url_for
+from flask import abort, redirect, render_template, request, session, url_for
 
 
 def register_blueprints(app, csrf=None):
@@ -158,6 +158,10 @@ def register_auth_handlers(app, ext):
 
     @app.route("/ext-login")
     def ext_login():
+        # used only in the header authentication mode
+        if app.config.get("SSO_AUTH") or not app.config.get("HEADER_AUTH", False):
+            abort(404)
+
         header_name = app.config.get("AUTH_HEADER_NAME", "X-Authenticated-User")
         if header_name not in request.headers:
             return render_template("errors/401.html")
@@ -206,16 +210,10 @@ def _handle_login(uuid, app):
 
 def _register_user_to_session(uuid, db):
     """Register user information to session."""
+    from flowapp.auth import store_user_to_session
     from flowapp.models import User
 
     user = db.session.query(User).filter_by(uuid=uuid).first()
-    session["user_uuid"] = user.uuid
-    session["user_email"] = user.uuid
-    session["user_name"] = user.name
-    session["user_id"] = user.id
-    session["user_roles"] = [role.name for role in user.role.all()]
-    session["user_role_ids"] = [role.id for role in user.role.all()]
-    roles = [i > 1 for i in session["user_role_ids"]]
-    session["can_edit"] = True if all(roles) and roles else []
+    store_user_to_session(user)
     # check if user has multiple organizations and return True if so
     return user, len(user.organization.all()) > 1

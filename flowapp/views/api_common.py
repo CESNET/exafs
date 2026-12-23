@@ -1,7 +1,7 @@
 import jwt
 import ipaddress
 from typing import Dict, Any, List, Tuple, Optional, Union, Callable
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import request, jsonify, current_app, Response
 from functools import wraps
@@ -89,7 +89,8 @@ def authorize(user_key: str) -> Tuple[Response, int]:
                 "org_id": model.org.id,
                 "role_ids": [role.id for role in model.user.role.all()],
             },
-            "exp": datetime.now() + timedelta(minutes=30),
+            # PyJWT expects UTC
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=30),
         }
         # encoded = jwt.encode(payload, jwt_key, algorithm="HS256").decode("utf-8")
         encoded: str = jwt.encode(payload, jwt_key, algorithm="HS256")

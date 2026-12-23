@@ -45,6 +45,12 @@ def announce_route(route: Route) -> None:
     API must be set in app config.py
     defaults to HTTP API
     """
+    # ExaBGP expects a command on a single line. Skip the route instead of raising,
+    # one bad record must not stop announce_all_routes.
+    if "\n" in route.command or "\r" in route.command:
+        current_app.logger.error(f"Route refused, command contains a line break: {route.command!r}")
+        return
+
     current_app.logger.debug(asdict(route))
     if current_app.config.get("EXA_API") == "RABBIT":
         announce_to_rabbitmq(asdict(route))

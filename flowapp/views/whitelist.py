@@ -60,13 +60,21 @@ def reactivate(wl_id):
     """
 
     model = db.session.get(Whitelist, wl_id)
+    if not model:
+        flash("Whitelist not found", "alert-danger")
+        return redirect(url_for("index"))
+
+    if not check_user_can_modify_rule(wl_id, "whitelist"):
+        flash("You can not modify this Whitelist", "alert-warning")
+        return redirect(url_for("index"))
+
     form = WhitelistForm(request.form, obj=model)
     form.net_ranges = get_user_nets(session["user_id"])
 
-    # do not need to validate - all is readonly
-    if request.method == "POST":
-        model = create_or_update_whitelist(
-            form.data,
+    # only the expiration can be changed, address and mask are read only
+    if request.method == "POST" and form.expires.validate(form):
+        create_or_update_whitelist(
+            {"ip": model.ip, "mask": model.mask, "expires": form.expires.data, "comment": form.comment.data},
             user_id=session["user_id"],
             org_id=session["user_org_id"],
             user_email=session["user_email"],

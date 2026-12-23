@@ -10,7 +10,7 @@ from flowapp.constants import (
     RuleTypes,
 )
 from flask import current_app
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 
 from flowapp.models.rules.whitelist import Whitelist
 from .base import db
@@ -375,21 +375,32 @@ def get_existing_community(name=None):
     return community.id if hasattr(community, "id") else None
 
 
+def get_sorting(model, sort, order):
+    """
+    Return the order by clause for the model.
+    :param model: model class
+    :param sort: column name, unknown name falls back to id
+    :param order: asc or desc, anything else falls back to desc
+    :return: sqlalchemy order by expression
+    """
+    column = getattr(model, sort) if sort in inspect(model).column_attrs else model.id
+    return column.asc() if order == "asc" else column.desc()
+
+
 def _get_flowspec4_rules(rule_state, sort="expires", order="desc", page=1, per_page=50, paginate=False):
     """Get Flowspec4 rules with optional pagination"""
 
     today = datetime.now()
     comp_func = utils.get_comp_func(rule_state)
 
-    sorter = getattr(Flowspec4, sort, Flowspec4.id)
-    sorting = getattr(sorter, order)
+    sorting = get_sorting(Flowspec4, sort, order)
 
     query = select(Flowspec4)
 
     if comp_func:
         query = query.filter(comp_func(Flowspec4.expires, today))
 
-    query = query.order_by(sorting())
+    query = query.order_by(sorting)
 
     if paginate:
         pagination = db.paginate(query, page=page, per_page=per_page, error_out=False, max_per_page=500)
@@ -404,15 +415,14 @@ def _get_flowspec6_rules(rule_state, sort="expires", order="desc", page=1, per_p
     today = datetime.now()
     comp_func = utils.get_comp_func(rule_state)
 
-    sorter = getattr(Flowspec6, sort, Flowspec6.id)
-    sorting = getattr(sorter, order)
+    sorting = get_sorting(Flowspec6, sort, order)
 
     query = select(Flowspec6)
 
     if comp_func:
         query = query.filter(comp_func(Flowspec6.expires, today))
 
-    query = query.order_by(sorting())
+    query = query.order_by(sorting)
 
     if paginate:
         pagination = db.paginate(query, page=page, per_page=per_page, error_out=False, max_per_page=500)
@@ -427,15 +437,14 @@ def _get_rtbh_rules(rule_state, sort="expires", order="desc", page=1, per_page=5
     today = datetime.now()
     comp_func = utils.get_comp_func(rule_state)
 
-    sorter = getattr(RTBH, sort, RTBH.id)
-    sorting = getattr(sorter, order)
+    sorting = get_sorting(RTBH, sort, order)
 
     query = select(RTBH)
 
     if comp_func:
         query = query.filter(comp_func(RTBH.expires, today))
 
-    query = query.order_by(sorting())
+    query = query.order_by(sorting)
 
     if paginate:
         pagination = db.paginate(query, page=page, per_page=per_page, error_out=False, max_per_page=500)
@@ -450,15 +459,14 @@ def _get_whitelist_rules(rule_state, sort="expires", order="desc", page=1, per_p
     today = datetime.now()
     comp_func = utils.get_comp_func(rule_state)
 
-    sorter = getattr(Whitelist, sort, Whitelist.id)
-    sorting = getattr(sorter, order)
+    sorting = get_sorting(Whitelist, sort, order)
 
     query = select(Whitelist)
 
     if comp_func:
         query = query.filter(comp_func(Whitelist.expires, today))
 
-    query = query.order_by(sorting())
+    query = query.order_by(sorting)
 
     if paginate:
         pagination = db.paginate(query, page=page, per_page=per_page, error_out=False, max_per_page=500)

@@ -5,44 +5,56 @@ from wtforms.validators import ValidationError
 from flowapp import constants, flowspec, utils
 
 
+def has_scope_id(address):
+    """
+    Check for an IPv6 scope id (fe80::1%eth0), it is not valid in BGP rules
+    :param address: string ip address
+    :return: boolean
+    """
+    return "%" in str(address)
+
+
+def rule_in_network(net_ranges, rule):
+    """
+    Check if any network of the rule belongs to the user net ranges.
+    Flowspec rules have source and dest, whitelists have a single ip.
+    A rule without a complete network is never in range.
+    :param net_ranges: list of network ranges
+    :param rule: ipv4, ipv6 or whitelist model
+    :return: boolean
+    """
+    for address_attr, mask_attr in (("source", "source_mask"), ("dest", "dest_mask"), ("ip", "mask")):
+        address = getattr(rule, address_attr, None)
+        mask = getattr(rule, mask_attr, None)
+        if address and network_in_range(address, mask, net_ranges):
+            return True
+    return False
+
+
 def filter_rules_in_network(net_ranges, rules):
     """
     Return only rules matching user net ranges
     :param net_ranges: list of network ranges
-    :param rules: list of rules (ipv4 or ipv6
+    :param rules: list of rules (ipv4, ipv6 or whitelist)
     :return: filtered list of rules
     """
-    filtered_rules = []
-    for rule in rules:
-        try:
-            if network_in_range(rule.source, rule.source_mask, net_ranges) or network_in_range(rule.dest, rule.dest_mask, net_ranges):
-                filtered_rules.append(rule)
-        except AttributeError:
-            # If rule has no source or dest, include it (consistent with split_rules_for_user)
-            filtered_rules.append(rule)
-    return filtered_rules
+    return [rule for rule in rules if rule_in_network(net_ranges, rule)]
 
 
 def split_rules_for_user(net_ranges, rules):
     """
     Return rules matching user net ranges and the rest
     :param net_ranges: list of network ranges
-    :param rules: list of rules (ipv4 or ipv6
+    :param rules: list of rules (ipv4, ipv6 or whitelist)
     :return: filtered list of rules, rest of rules
     """
     user_rules = []
     rest_rules = []
     for rule in rules:
-        try:
-            if network_in_range(rule.source, rule.source_mask, net_ranges) or network_in_range(
-                rule.dest, rule.dest_mask, net_ranges
-            ):
-                user_rules.append(rule)
-            else:
-                rest_rules.append(rule)
-        except AttributeError:
-            # If rule has no source or dest, the split is not possible
+        if rule_in_network(net_ranges, rule):
             user_rules.append(rule)
+        else:
+            rest_rules.append(rule)
 
     return user_rules, rest_rules
 
@@ -284,6 +296,8 @@ class IPAddress(object):
             ipaddress.ip_address(field.data)
         except ValueError:
             raise ValidationError(self.message + str(field.data))
+        if has_scope_id(field.data):
+            raise ValidationError(self.message + str(field.data))
 
 
 class IPv6Address(object):
@@ -300,6 +314,8 @@ class IPv6Address(object):
         try:
             ipaddress.IPv6Address(field.data)
         except ValueError:
+            raise ValidationError(self.message + str(field.data))
+        if has_scope_id(field.data):
             raise ValidationError(self.message + str(field.data))
 
 
@@ -347,7 +363,7 @@ def editable_range(rule, net_ranges):
 def _is_subnet_of(a, b):
     try:
         # Always false if one is v4 and the other is v6.
-        if a._version != b._version:
+        if a.version != b.version:
             raise TypeError("%s and %s are not of the same version" % (a, b))
         return b.network_address <= a.network_address and b.broadcast_address >= a.broadcast_address
     except AttributeError:
@@ -379,6 +395,8 @@ class IPAddressValidator:
         try:
             ipaddress.ip_address(field.data)
         except ValueError:
+            raise ValidationError(self.message.format(field.data))
+        if has_scope_id(field.data):
             raise ValidationError(self.message.format(field.data))
 
 

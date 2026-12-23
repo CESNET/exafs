@@ -7,7 +7,7 @@ from wtforms import StringField, IntegerField, SelectField, TextAreaField
 from wtforms.validators import Optional, NumberRange, DataRequired, InputRequired
 
 from ...constants import FORM_TIME_PATTERN
-from ...validators import IPv6Address, address_with_mask, address_in_range, IPv4Address
+from ...validators import IPv6Address, address_with_mask, network_in_range, IPv4Address
 from ..base import MultiFormatDateTimeLocalField
 
 
@@ -93,8 +93,9 @@ class RTBHForm(FlaskForm):
             )
             result = False
 
-        ipv6_in_range = address_in_range(self.ipv6.data, self.net_ranges)
-        ipv4_in_range = address_in_range(self.ipv4.data, self.net_ranges)
+        # the whole network must be in range
+        ipv6_in_range = network_in_range(self.ipv6.data, self.ipv6_mask.data, self.net_ranges)
+        ipv4_in_range = network_in_range(self.ipv4.data, self.ipv4_mask.data, self.net_ranges)
 
         if not (ipv6_in_range or ipv4_in_range):
             self.ipv6.errors.append("IPv4 or IPv6 address must be in organization range : {}.".format(self.net_ranges))

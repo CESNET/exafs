@@ -427,13 +427,12 @@ def test_filter_rules_in_network_missing_attributes():
     net_ranges = ["192.168.0.0/16"]
     rules = [
         MockRule("192.168.1.0", "24", "10.0.1.0", "24"),  # Normal rule - should match
-        MockRuleIncomplete("rule_without_network_attrs"),  # Missing attrs - should be included
-        MockRulePartial("172.16.1.0"),  # Partial attrs - should be included
+        MockRuleIncomplete("rule_without_network_attrs"),  # Missing attrs - must be refused
+        MockRulePartial("172.16.1.0"),  # Partial attrs - must be refused
     ]
 
     filtered = filter_rules_in_network(net_ranges, rules)
-    assert len(filtered) == 3  # All rules should be included
-    assert all(rule in filtered for rule in rules)
+    assert filtered == [rules[0]]
 
 
 def test_filter_rules_in_network_none_values():
@@ -473,16 +472,13 @@ def test_split_rules_for_user_missing_attributes():
     net_ranges = ["192.168.0.0/16"]
     rules = [
         MockRule("192.168.1.0", "24", "10.0.1.0", "24"),  # Normal rule - user rule
-        MockRuleIncomplete("rule_without_attrs"),  # Missing attrs - should be user rule
+        MockRuleIncomplete("rule_without_attrs"),  # Missing attrs - rest rule
         MockRule("172.16.1.0", "24", "172.16.2.0", "24"),  # Normal rule - rest rule
     ]
 
     user_rules, rest_rules = split_rules_for_user(net_ranges, rules)
-    assert len(user_rules) == 2  # Normal matching rule + incomplete rule
-    assert len(rest_rules) == 1
-    assert rules[0] in user_rules  # Matching rule
-    assert rules[1] in user_rules  # Incomplete rule treated as editable
-    assert rules[2] in rest_rules  # Non-matching rule
+    assert user_rules == [rules[0]]  # Matching rule only
+    assert rest_rules == [rules[1], rules[2]]  # Incomplete rule is not editable
 
 
 # Tests for filter_rtbh_rules with robust attribute handling

@@ -3,8 +3,53 @@ from typing import List, Optional
 from flask import current_app, redirect, request, url_for, session, abort
 from sqlalchemy import select
 
-from flowapp import __version__, db, validators
-from flowapp.models import Flowspec4, Flowspec6, RTBH, Whitelist, get_user_nets
+from flowapp import __version__, db, flowspec, validators
+from flowapp.models import Flowspec4, Flowspec6, RTBH, User, Whitelist, get_user_actions, get_user_nets
+
+
+def store_user_to_session(user):
+    """
+    Store user identity and roles to session
+    :param user: User model
+    """
+    roles = user.role.all()
+    session["user_uuid"] = user.uuid
+    session["user_email"] = user.uuid
+    session["user_name"] = user.name
+    session["user_id"] = user.id
+    session["user_roles"] = [role.name for role in roles]
+    session["user_role_ids"] = [role.id for role in roles]
+    session["can_edit"] = bool(roles) and all(role.id > 1 for role in roles)
+
+
+def refresh_session_user():
+    """
+    Load the logged user from the database again, so a change of roles or organizations
+    made by admin is applied immediately and not after the next login.
+    :return: user uuid, or None if nobody is logged in or the user lost the access
+    """
+    uuid = get_user()
+    if not uuid:
+        return None
+
+    user = db.session.scalars(select(User).filter_by(uuid=uuid)).first()
+    if user is None:
+        session.clear()
+        return None
+
+    store_user_to_session(user)
+
+    # not set until the user with more organizations selects one
+    org_id = session.get("user_org_id")
+    if org_id is not None and user.organization.filter_by(id=org_id).first() is None:
+        org = user.organization.first()
+        if org is None:
+            session.clear()
+            return None
+        session["user_org_id"] = org.id
+        session["user_org"] = org.name
+
+    return uuid
 
 
 def auth_required(f):
@@ -14,7 +59,7 @@ def auth_required(f):
 
     @wraps(f)
     def decorated(*args, **kwargs):
-        user = get_user()
+        user = refresh_session_user()
         session["app_version"] = __version__
         if not user:
             if current_app.config.get("SSO_AUTH"):
@@ -22,7 +67,7 @@ def auth_required(f):
                 return redirect("/login")
 
             if current_app.config.get("HEADER_AUTH", False):
-                return redirect("/ext_login")
+                return redirect(url_for("ext_login"))
 
             if current_app.config.get("LOCAL_AUTH"):
                 return redirect(url_for("local_login"))
@@ -136,12 +181,22 @@ def get_user():
     return session.get("user_uuid", None)
 
 
+def _filter_editable_flowspec(net_ranges, rules, user_role_ids):
+    """
+    Return flowspec rules in the user networks with an action allowed for the user role
+    """
+    user_actions = [action[0] for action in get_user_actions(user_role_ids)]
+    editable, _ = flowspec.filter_rules_action(user_actions, validators.filter_rules_in_network(net_ranges, rules))
+    return editable
+
+
 def get_user_allowed_rule_ids(rule_type: str, user_id: int, user_role_ids: List[int]) -> List[int]:
     """
     Get list of rule IDs that the user is allowed to modify.
 
     For admin users (role_id 3), returns all rule IDs of the given type.
-    For regular users, returns only rules within their network ranges.
+    For regular users, returns only rules within their network ranges. Flowspec rules with
+    an action not available for the user role are read only, same as in the dashboard.
 
     Args:
         rule_type: Type of rule ('ipv4', 'ipv6', 'rtbh', 'whitelist')
@@ -168,12 +223,12 @@ def get_user_allowed_rule_ids(rule_type: str, user_id: int, user_role_ids: List[
 
     if rule_type == "ipv4":
         rules = db.session.scalars(select(Flowspec4)).all()
-        filtered_rules = validators.filter_rules_in_network(net_ranges, rules)
+        filtered_rules = _filter_editable_flowspec(net_ranges, rules, user_role_ids)
         return [r.id for r in filtered_rules]
 
     elif rule_type == "ipv6":
         rules = db.session.scalars(select(Flowspec6)).all()
-        filtered_rules = validators.filter_rules_in_network(net_ranges, rules)
+        filtered_rules = _filter_editable_flowspec(net_ranges, rules, user_role_ids)
         return [r.id for r in filtered_rules]
 
     elif rule_type == "rtbh":
