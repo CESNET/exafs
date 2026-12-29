@@ -43,6 +43,9 @@ class Config:
     EXA_API_RABBIT_USER = "rabbit user"
     EXA_API_RABBIT_VHOST = "rabbit vhost"
     EXA_API_RABBIT_QUEUE = "exa_api"
+    # Durable queue, must be True for RabbitMQ 4.3 and newer. Requires exabgp-process 2.0.0 or newer.
+    # Delete the existing queue before changing this value, see docs/INSTALL.md.
+    EXA_API_RABBIT_QUEUE_DURABLE = False
 
     # Secret keys for Flask Session and JWT (API and CSRF protection)
     JWT_SECRET = "GenerateSomeLongRandomSequence"
