@@ -198,3 +198,28 @@ You can skip this section if you are using a different deployment method, such a
    > **Note:** Both commands must be run from the directory containing `config.py`, as they load the database credentials from that file.
 
 The application is installed and should be working now. The next step is to configure ExaBGP and connect it to the ExaAPI application. We also provide simple service called guarda to reload all the rules in case of ExaBGP restart.
+
+## RabbitMQ queue
+
+With `EXA_API = "RABBIT"`, ExaFS creates the queue named in `EXA_API_RABBIT_QUEUE` when it sends the first command. The option `EXA_API_RABBIT_QUEUE_DURABLE` controls its type:
+
+| Value | Queue | Use with |
+|-------|-------|----------|
+| `False` (default) | non-durable, lost when RabbitMQ restarts | RabbitMQ older than 4.3 |
+| `True` | durable, the queue and waiting commands survive a RabbitMQ restart | any RabbitMQ version, required for 4.3 and newer; needs exabgp-process 2.0.0 or newer |
+
+exabgp-process 1.x creates the queue itself, always as non-durable, so it does not work with `True`.
+
+### Changing the option on an existing installation
+
+RabbitMQ refuses to use a queue that exists with a different type. ExaFS would then store rules in the database, but fail to send them to ExaBGP. Change the option in this order:
+
+1. Upgrade exabgp-process to 2.0.0 or newer.
+2. Stop ExaBGP and ExaFS. The announced rules are withdrawn from the network until ExaBGP is started again and the rules are re-announced.
+3. Delete the queue. Use your vhost and queue name:
+   ```
+   rabbitmqctl delete_queue --vhost / exa_api
+   ```
+4. Set `EXA_API_RABBIT_QUEUE_DURABLE` in `config.py`.
+5. Start ExaFS, then ExaBGP.
+6. Re-announce all rules with the `/rules/announce_all` endpoint, unless your ExaBGP service or guarda does it for you.

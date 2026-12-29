@@ -5,6 +5,13 @@ All notable changes to ExaFS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - Unreleased
+
+### Added
+- `EXA_API_RABBIT_QUEUE_DURABLE` config option. When `True`, ExaFS declares the RabbitMQ queue as durable and sends persistent messages. RabbitMQ 4.3 and newer refuses the non-durable queue by default, so the option is required there. The default is `False` and existing installations work without any change.
+
+To turn the option on, upgrade to exabgp-process 2.0.0 or newer first and delete the existing queue. RabbitMQ does not allow changing a queue in place. See [Install notes](./docs/INSTALL.md#rabbitmq-queue).
+
 ## [1.5.1] - 2026-12-23
 
 This release tightens access checks and input validation. Upgrade is recommended for all installations.
