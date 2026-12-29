@@ -82,6 +82,7 @@ def announce_to_rabbitmq(route: Dict[str, str]) -> None:
         user = current_app.config["EXA_API_RABBIT_USER"]
         passwd = current_app.config["EXA_API_RABBIT_PASS"]
         queue = current_app.config["EXA_API_RABBIT_QUEUE"]
+        durable = current_app.config.get("EXA_API_RABBIT_QUEUE_DURABLE", False)
         credentials = pika.PlainCredentials(user, passwd)
         parameters = pika.ConnectionParameters(
             current_app.config["EXA_API_RABBIT_HOST"],
@@ -92,8 +93,10 @@ def announce_to_rabbitmq(route: Dict[str, str]) -> None:
 
         with pika.BlockingConnection(parameters) as connection:
             channel = connection.channel()
-            channel.queue_declare(queue=queue)
-            channel.basic_publish(exchange="", routing_key=queue, body=json.dumps(route))
+            channel.queue_declare(queue=queue, durable=durable)
+            # a durable queue survives a broker restart, but only persistent messages survive with it
+            properties = pika.BasicProperties(delivery_mode=2) if durable else None
+            channel.basic_publish(exchange="", routing_key=queue, body=json.dumps(route), properties=properties)
     else:
         current_app.logger.debug(f"Testing: {route}")
 
